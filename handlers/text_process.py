@@ -17,6 +17,7 @@ MAX_TEXT_LENGTH = 4000
 
 @router.message(StateFilter(None, CorrectionProcess.WAITING_FOR_TEXT), F.text)
 async def handle_user_text(message: types.Message, state: FSMContext):
+    """Handle user text input — validate length and prompt for mode selection."""
     text = message.text
     if len(text) > MAX_TEXT_LENGTH:
         logger.info(f"User {message.from_user.id} submitted text too long. Length: {len(text)} chars.")
@@ -39,11 +40,13 @@ async def handle_user_text(message: types.Message, state: FSMContext):
 
 @router.message(StateFilter(None, CorrectionProcess.WAITING_FOR_TEXT), ~F.text)
 async def handle_non_text_input(message: types.Message):
+    """Reject non-text messages (photos, stickers, etc.) with a friendly prompt."""
     logger.info(f"User {message.from_user.id} submitted non-text-input.")
     await message.answer("❗ На жаль, я підтримую лише текст. Спробуйте надіслати текстове повідомлення.")
 
 @router.callback_query(CorrectionProcess.CHOOSING_MODE, F.data.startswith("mode_"))
 async def handle_mode_selection(callback_query: types.CallbackQuery, state: FSMContext):
+    """Process mode selection — call Gemini API and display result with annotations."""
     selected_mode = callback_query.data
     user_data = await state.get_data()
     original_text = user_data.get("original_text", "")
@@ -108,6 +111,7 @@ async def handle_mode_selection(callback_query: types.CallbackQuery, state: FSMC
 
 @router.callback_query(F.data == "view_clean")
 async def show_clean_text(callback_query: types.CallbackQuery, state: FSMContext):
+    """Show the clean (unannotated) version of the corrected text for copying."""
     data = await state.get_data()
     clean_text = data.get("clean_text", "Текст не знайдено.")
     
@@ -122,6 +126,7 @@ async def show_clean_text(callback_query: types.CallbackQuery, state: FSMContext
 
 @router.callback_query(F.data == "view_formatted")
 async def show_formatted_text(callback_query: types.CallbackQuery, state: FSMContext):
+    """Show the formatted (annotated) version of the corrected text."""
     data = await state.get_data()
     display_text = data.get("display_text", "Текст не знайдено.")
     
@@ -135,12 +140,14 @@ async def show_formatted_text(callback_query: types.CallbackQuery, state: FSMCon
 
 @router.callback_query(F.data == "restart_process")
 async def restart_correction(callback_query: types.CallbackQuery, state: FSMContext):
+    """Reset state and prompt user to send a new text."""
     await callback_query.answer()
     await state.set_state(CorrectionProcess.WAITING_FOR_TEXT)
     await callback_query.message.answer("Надішліть новий текст для перевірки.")
 
 @router.callback_query(F.data == "cancel_action")
 async def cancel_handler(callback_query: types.CallbackQuery, state: FSMContext):
+    """Cancel active operation, clear state, and delete the processing message."""
     await state.clear()
     await callback_query.answer("Дію скасовано")
     try:

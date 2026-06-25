@@ -1,5 +1,6 @@
 import logging
 import asyncio
+from typing import TypedDict
 from google import genai
 from google.genai import types
 import google.api_core.exceptions
@@ -10,7 +11,12 @@ client = genai.Client()
 
 MODEL_NAME = "gemini-3.1-flash-lite" 
 
-MODES_CONFIG = {
+class ModeConfig(TypedDict):
+    instruction: str
+    temperature: float
+    top_p: float
+
+MODES_CONFIG: dict[str, ModeConfig] = {
     "mode_ortho": {
         "instruction": """Ти — автоматичний орфографічний коректор. Твоя єдина функція — виправляти літери.
 
@@ -163,7 +169,12 @@ MODES_CONFIG = {
 }
 
 async def process_text_with_gemini(text: str, mode: str) -> str:
-    config_data = MODES_CONFIG.get(mode, MODES_CONFIG["mode_full"])
+    """Send text to Gemini API with the chosen mode's system prompt and return raw response.
+
+    Retries up to 3 times on 503/500 errors with exponential backoff.
+    Raises Exception if all retries are exhausted or on unexpected errors.
+    """
+    config_data: ModeConfig = MODES_CONFIG.get(mode, MODES_CONFIG["mode_full"])  # type: ignore[assignment]
     
     max_retries = 3
     base_delay = 2
