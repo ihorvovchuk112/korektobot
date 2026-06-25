@@ -13,10 +13,24 @@ router = Router()
 
 logger = logging.getLogger(__name__)
 
+MAX_TEXT_LENGTH = 4000
+
 @router.message(StateFilter(None, CorrectionProcess.WAITING_FOR_TEXT), F.text)
 async def handle_user_text(message: types.Message, state: FSMContext):
-    await state.update_data(original_text=message.text)
-    logger.info(f"User {message.from_user.id} submitted text. Length: {len(message.text)} chars.")
+    text = message.text
+    if len(text) > MAX_TEXT_LENGTH:
+        logger.info(f"User {message.from_user.id} submitted text too long. Length: {len(text)} chars.")
+        await message.answer(
+            f"⚠️ <b>Текст занадто довгий.</b>\n\n"
+            f"Максимальна довжина — {MAX_TEXT_LENGTH} символів. "
+            f"Ви надіслали {len(text):,} символів.\n\n"
+            f"Будь ласка, розбийте текст на частини або надішліть коротший варіант.",
+            parse_mode="HTML"
+        )
+        return
+
+    await state.update_data(original_text=text)
+    logger.info(f"User {message.from_user.id} submitted text. Length: {len(text)} chars.")
     await message.answer(
         "✅ Оберіть режим корекції:", 
         reply_markup=get_modes_keyboard()

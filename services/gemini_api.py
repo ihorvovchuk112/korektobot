@@ -196,8 +196,8 @@ async def process_text_with_gemini(text: str, mode: str) -> str:
                 continue
             
             logger.error(f"All tries have been exhausted ({max_retries}). Last error: {e}")
-            raise Exception("Gemini Error.")
+            raise Exception("Gemini Error.") from e
 
         except Exception as e:
             logger.error(f"Critical Gemini API error: {e}")
-            raise Exception("Gemini Error.")
+            raise Exception("Gemini Error.") from e
